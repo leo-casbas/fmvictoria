@@ -3,51 +3,7 @@ const FIXED_ID = "fmvictoria";  // ← ESTUDIO
 let localStream;
 let peer;
 let currentCall;
-let selectedAudioDeviceId = null;
 
-// Paso 1: pedir permiso y listar dispositivos de audio de ENTRADA
-async function inicializarDispositivos() {
-    const log = document.getElementById('error-log');
-    log.style.display = 'none';
-
-    try {
-        // Necesario para que enumerateDevices devuelva labels y todos los dispositivos
-        const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        tempStream.getTracks().forEach(t => t.stop());
-
-        const devices = await navigator.mediaDevices.enumerateDevices();
-        const audioInputs = devices.filter(d => d.kind === 'audioinput');
-
-        const select = document.getElementById('audio-source');
-        select.innerHTML = '';
-
-        audioInputs.forEach((device) => {
-            const option = document.createElement('option');
-            option.value = device.deviceId;
-            option.text = device.label || `Micrófono ${select.length + 1}`;
-            select.appendChild(option);
-        });
-
-        if (audioInputs.length === 0) {
-            alert('No se encontraron dispositivos de audio de entrada.');
-            return;
-        }
-
-        document.getElementById('selector-audio').style.display = 'block';
-    } catch (e) {
-        log.style.display = 'block';
-        log.innerText = '❌ No se pudo acceder a los dispositivos de audio. Revisa permisos.';
-    }
-}
-
-// Paso 2: iniciar sistema usando el dispositivo seleccionado
-async function activarAudioSeleccionado() {
-    const select = document.getElementById('audio-source');
-    selectedAudioDeviceId = select.value;
-    await activarMicofono();
-}
-
-// Esta función ahora usa selectedAudioDeviceId (si existe)
 async function activarMicofono() {
     const log = document.getElementById('error-log');
     const idDisplay = document.getElementById('my-id');
@@ -57,12 +13,7 @@ async function activarMicofono() {
     status.style.display = 'none';
 
     try {
-        const audioConstraints = selectedAudioDeviceId
-            ? { deviceId: { exact: selectedAudioDeviceId } }
-            : true; // por si acaso
-
-        localStream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
-
+        localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
         document.getElementById('setup').style.display = 'none';
         document.getElementById('panel').style.display = 'block';
 
@@ -100,7 +51,7 @@ async function activarMicofono() {
         });
 
     } catch (e) {
-        alert("❌ Error al capturar audio. Revisa permisos y el dispositivo seleccionado.");
+        alert("❌ Error de micrófono. Revisa permisos.");
     }
 }
 
@@ -142,4 +93,3 @@ function gestionarStream(call) {
         currentCall = null;
     });
 }
-
