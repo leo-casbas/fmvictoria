@@ -12,6 +12,8 @@
         .btn-call { background: #28a745; }
         #error-log { color: #dc3545; background: #f8d7da; padding: 10px; display: none; margin-top: 10px; }
         .status { background: #d4edda; padding: 10px; border-radius: 6px; margin: 10px 0; }
+        select { width: 100%; padding: 10px; margin: 10px 0; }
+        label { display: block; text-align: left; margin-bottom: 5px; font-weight: bold; }
     </style>
 </head>
 <body>
@@ -20,7 +22,14 @@
     <h2>🎙️ FM VICTORIA 103.3 - ESTUDIO</h2>
     
     <div id="setup">
-        <button onclick="activarMicofono()">INICIAR SISTEMA</button>
+        <p>1. Otorga permiso al micrófono para listar dispositivos.</p>
+        <button onclick="inicializarDispositivos()">LISTAR DISPOSITIVOS DE AUDIO</button>
+
+        <div id="selector-audio" style="display:none; margin-top:15px;">
+            <label for="audio-source">Fuente de audio:</label>
+            <select id="audio-source"></select>
+            <button style="margin-top:15px;" onclick="activarAudioSeleccionado()">INICIAR SISTEMA</button>
+        </div>
     </div>
 
     <div id="panel" style="display:none;">
