@@ -1,52 +1,95 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FM VICTORIA 103.3 - ESTUDIO</title>
-    <style>
-        body { font-family: sans-serif; text-align: center; padding: 20px; background: #f0f2f5; }
-        .container { max-width: 450px; margin: auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
-        .id-box { background: #e7f3ff; padding: 15px; border-radius: 8px; margin: 15px 0; font-weight: bold; color: #007bff; border: 2px dashed #007bff; }
-        button { padding: 15px; cursor: pointer; border: none; border-radius: 8px; font-size: 16px; width: 100%; margin-bottom: 10px; color: white; background: #007bff; }
-        .btn-call { background: #28a745; }
-        #error-log { color: #dc3545; background: #f8d7da; padding: 10px; display: none; margin-top: 10px; }
-        .status { background: #d4edda; padding: 10px; border-radius: 6px; margin: 10px 0; }
-        select { width: 100%; padding: 10px; margin: 10px 0; }
-        label { display: block; text-align: left; margin-bottom: 5px; font-weight: bold; }
-    </style>
-</head>
-<body>
+const FIXED_ID = "fmvictoria";  // ← ESTUDIO
 
-<div class="container">
-    <h2>🎙️ FM VICTORIA 103.3 - ESTUDIO</h2>
-    
-    <div id="setup">
-        <p>1. Otorga permiso al micrófono para listar dispositivos.</p>
-        <button onclick="inicializarDispositivos()">LISTAR DISPOSITIVOS DE AUDIO</button>
+let localStream;
+let peer;
+let currentCall;
 
-        <div id="selector-audio" style="display:none; margin-top:15px;">
-            <label for="audio-source">Fuente de audio:</label>
-            <select id="audio-source"></select>
-            <button style="margin-top:15px;" onclick="activarAudioSeleccionado()">INICIAR SISTEMA</button>
-        </div>
-    </div>
+async function activarMicofono() {
+    const log = document.getElementById('error-log');
+    const idDisplay = document.getElementById('my-id');
+    const status = document.getElementById('status');
 
-    <div id="panel" style="display:none;">
-        <p><strong>Tu ID:</strong></p>
-        <div class="id-box" id="my-id">CONECTANDO...</div>
-        <p>Escribe el ID del REMOTO:</p>
-        <input type="text" id="peer-id" placeholder="remoto" value="remoto" style="width:90%; padding:10px; margin-bottom:10px;">
-        <button class="btn-call" onclick="realizarLlamada()">📞 LLAMAR AL REMOTO</button>
-    </div>
+    log.style.display = 'none';
+    status.style.display = 'none';
 
-    <div id="error-log"></div>
-    <div id="status" class="status" style="display:none;"></div>
-    <div id="audios"></div>
-</div>
+    try {
+        localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        document.getElementById('setup').style.display = 'none';
+        document.getElementById('panel').style.display = 'block';
 
-<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
-<script src="script-estudio.js"></script>
+        peer = new Peer(FIXED_ID, {
+            host: '0.peerjs.com',
+            port: 443,
+            secure: true,
+            debug: 2
+        });
 
-</body>
-</html>
+        peer.on('open', (id) => {
+            idDisplay.innerText = `✅ ${id}`;
+            status.style.display = 'block';
+            status.innerText = '🟢 Listo para recibir llamadas del REMOTO';
+        });
+
+        peer.on('error', (err) => {
+            log.style.display = 'block';
+            log.innerText = `❌ Error: ${err.type}`;
+            
+            if (err.type === "unavailable-id") {
+                idDisplay.innerText = `🚫 ID "${FIXED_ID}" YA ESTÁ EN USO`;
+                alert('Cierra otras pestañas o dispositivos con este ID');
+            }
+        });
+
+        peer.on('call', (call) => {
+            if (confirm(`📞 Llamada entrante de "${call.peer}"\n¿Aceptar?`)) {
+                call.answer(localStream);
+                gestionarStream(call);
+                status.innerText = `🔴 En llamada con ${call.peer}`;
+            } else {
+                call.close();
+            }
+        });
+
+    } catch (e) {
+        alert("❌ Error de micrófono. Revisa permisos.");
+    }
+}
+
+function realizarLlamada() {
+    const idDestino = document.getElementById('peer-id').value.trim();
+    if (!idDestino || idDestino === FIXED_ID) {
+        alert("❌ Usa un ID diferente al tuyo (ej: 'remoto')");
+        return;
+    }
+
+    if (!peer || peer.disconnected) {
+        alert("⏳ Espera a que se conecte primero");
+        return;
+    }
+
+    const call = peer.call(idDestino, localStream);
+    gestionarStream(call);
+}
+
+function gestionarStream(call) {
+    currentCall = call;
+
+    call.on('stream', (remoteStream) => {
+        let audio = document.getElementById('remote-audio');
+        if (!audio) {
+            audio = document.createElement('audio');
+            audio.id = 'remote-audio';
+            audio.autoplay = true;
+            audio.controls = true;
+            audio.setAttribute('playsinline', '');
+            document.getElementById('audios').appendChild(audio);
+        }
+        audio.srcObject = remoteStream;
+    });
+
+    call.on('close', () => {
+        document.getElementById('remote-audio')?.remove();
+        document.getElementById('status').innerText = '🟢 Listo para llamadas';
+        currentCall = null;
+    });
+}
